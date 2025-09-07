@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"net/http"
 	"todoapi/internal/models"
+	"todoapi/internal/response"
 
 	"todoapi/internal/storage"
 
@@ -13,14 +14,14 @@ import (
 func CreateTask(c *gin.Context) {
 	var task models.Task
 	if err := c.ShouldBindJSON(&task); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	query := `INSERT INTO tasks (title, description, completed) VALUES (?, ?, ?)`
 	res, err := storage.DB.Exec(query, task.Title, task.Description, task.Completed)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -28,13 +29,14 @@ func CreateTask(c *gin.Context) {
 	if err == nil {
 		task.ID = uint(id)
 	}
-	c.JSON(http.StatusCreated, task)
+
+	response.Succes(c, task)
 }
 
 func GetTasks(c *gin.Context) {
 	rows, err := storage.DB.Query("SELECT id, title, description, completed, created_at, updated_at FROM tasks")
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	defer rows.Close()
@@ -45,13 +47,13 @@ func GetTasks(c *gin.Context) {
 		var completedInt int
 		err := rows.Scan(&task.ID, &task.Title, &task.Description, &completedInt, &task.CreatedAt, &task.UpdatedAt)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			response.Error(c, http.StatusInternalServerError, err.Error())
 			return
 		}
 		task.Completed = completedInt == 1
 		tasks = append(tasks, task)
 	}
-	c.JSON(http.StatusOK, tasks)
+	response.Succes(c, tasks)
 }
 
 func GetTaskByID(c *gin.Context) {
@@ -62,21 +64,22 @@ func GetTaskByID(c *gin.Context) {
 	row := storage.DB.QueryRow("SELECT id, title, description, completed, created_at, updated_at FROM tasks WHERE id = ?", id)
 	err := row.Scan(&task.ID, &task.Title, &task.Description, &completedInt, &task.CreatedAt, &task.UpdatedAt)
 	if err == sql.ErrNoRows {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		response.Error(c, http.StatusNotFound, "Task not found")
 		return
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	task.Completed = completedInt == 1
-	c.JSON(http.StatusOK, task)
+
+	response.Succes(c, task)
 }
 
 func UpdateTask(c *gin.Context) {
 	id := c.Param("id")
 	var input models.Task
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -85,39 +88,40 @@ func UpdateTask(c *gin.Context) {
     `
 	res, err := storage.DB.Exec(query, input.Title, input.Description, input.Completed, id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if rowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		response.Error(c, http.StatusNotFound, "Task not found")
 		return
 	}
 
-	c.JSON(http.StatusOK, input)
+	response.Succes(c, input)
 }
 
 func DeleteTask(c *gin.Context) {
 	id := c.Param("id")
 	res, err := storage.DB.Exec("DELETE FROM tasks WHERE id = ?", id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if rowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		response.Error(c, http.StatusNotFound, "Task not found")
 		return
 	}
-	c.JSON(http.StatusNoContent, nil)
+
+	response.Succes(c, nil)
 }
